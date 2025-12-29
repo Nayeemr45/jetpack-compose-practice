@@ -1,5 +1,6 @@
-package com.example.practicejetpackcompose
+package com.example.practicejetpackcompose.sampleProvisioning
 
+import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothDevice
@@ -7,9 +8,9 @@ import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.content.Context
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.RequiresPermission
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -20,9 +21,10 @@ import com.espressif.provisioning.WiFiAccessPoint
 import com.espressif.provisioning.listeners.ProvisionListener
 import com.espressif.provisioning.listeners.WiFiScanListener
 import com.espressif.provisioning.ESPConstants.ProvisionFailureReason
+import com.espressif.provisioning.listeners.ResponseListener
 
 data class BleDeviceItem(
-    val name: String,
+    val deviceName: String,
     val address: String,
     val device: BluetoothDevice,
     val primaryServiceUuid: String? // from ScanResult
@@ -54,7 +56,9 @@ data class ProvisionUiState(
     val selectedSsid: String = "",
 
     val provisionStep: ProvisionStep = ProvisionStep.Idle,
-    val message: String? = null
+    val message: String? = null,
+
+     val deviceCapabilities:  ArrayList<String?>? = arrayListOf()
 )
 
 class ProvisionViewModel : ViewModel() {
@@ -68,7 +72,7 @@ class ProvisionViewModel : ViewModel() {
     private var scanCallback: ScanCallback? = null
 
     // Espressif provisioning
-    private var espProvisionManager: ESPProvisionManager? = null
+    private lateinit var espProvisionManager: ESPProvisionManager
     private var espDevice = null as com.espressif.provisioning.ESPDevice?
 
     fun setPrefix(prefix: String) {
@@ -113,6 +117,7 @@ class ProvisionViewModel : ViewModel() {
         val prefix = uiState.prefix
 
         val cb = object : ScanCallback() {
+            @RequiresPermission(Manifest.permission.BLUETOOTH_CONNECT)
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val device = result.device ?: return
 
@@ -129,10 +134,10 @@ class ProvisionViewModel : ViewModel() {
                     ?.toString()
 
                 val item = BleDeviceItem(
-                    name = name,
+                    deviceName = name,
                     address = device.address ?: "",
                     device = device,
-                    primaryServiceUuid = primaryUuid
+                    primaryServiceUuid = primaryUuid,
                 )
 
                 // de-dupe by address
@@ -172,6 +177,7 @@ class ProvisionViewModel : ViewModel() {
 
     // ---------- Connect (Espressif) ----------
     fun connectToSelectedDevice(context: Context, item: BleDeviceItem) {
+
         stopBleScan()
 
         val uuid = item.primaryServiceUuid
@@ -183,11 +189,14 @@ class ProvisionViewModel : ViewModel() {
             )
             return
         }
+        //        print uuid
+
+
 
         uiState = uiState.copy(
             selectedBle = item,
             connectionState = ConnectionState.Connecting,
-            message = "Connecting to ${item.name}..."
+            message = "Connecting to ${item.deviceName}..."
         )
 
         val appCtx = context.applicationContext
@@ -199,24 +208,45 @@ class ProvisionViewModel : ViewModel() {
         // SECURITY_1 is common (PoP), SECURITY_0 is no security.
         pm.createESPDevice(
             ESPConstants.TransportType.TRANSPORT_BLE,
-            ESPConstants.SecurityType.SECURITY_1
+            ESPConstants.SecurityType.SECURITY_2
         )
 
         val dev = pm.espDevice
         espDevice = dev
 
         // Set Proof of Possession if your device expects it.
-        dev.setProofOfPossession(uiState.pop)
+//        dev.proofOfPossession = "abcd1234";
+//        dev.proofOfPossession = uiState.pop
+//        dev.setP
+        espProvisionManager.espDevice.proofOfPossession = "abcd1234"
+
 
         // Connect (primary service UUID from ScanResult)
         // connectBLEDevice(BluetoothDevice, String primaryServiceUuid)
-        dev.connectBLEDevice(item.device, uuid)
+        espProvisionManager.espDevice.connectBLEDevice(item.device, uuid)
+        Handler(Looper.getMainLooper()).postDelayed({
+        }, 20000)
+    }
 
-        // Minimal: assume “connected enough” to proceed; if not, scanNetworks/provision will fail and you can show error.
-        uiState = uiState.copy(
-            connectionState = ConnectionState.Connected,
-            message = "Connected (or connecting). Next: scan networks."
-        )
+    fun createSession() {
+        espProvisionManager.espDevice.proofOfPossession = "abcd1234"
+        espProvisionManager.espDevice.userName = "wifiprov"
+
+        espProvisionManager.espDevice.initSession(object : ResponseListener {
+            override fun onSuccess(returnData: ByteArray?) {
+                uiState = uiState.copy(
+                    connectionState = ConnectionState.Connected,
+                    message = "Session established"
+                )
+            }
+
+            override fun onFailure(e: Exception?) {
+                uiState = uiState.copy(
+                    connectionState = ConnectionState.Failed,
+                    message = "Session failed: ${e?.message}"
+                )
+            }
+        })
     }
 
     // ---------- Scan Wi‑Fi networks (from ESP device) ----------
@@ -228,7 +258,7 @@ class ProvisionViewModel : ViewModel() {
 
         uiState = uiState.copy(isWifiScanning = true, wifiList = emptyList(), message = "Scanning Wi‑Fi networks...")
 
-        dev.scanNetworks(object : WiFiScanListener {
+        espProvisionManager.espDevice.scanNetworks(object : WiFiScanListener {
             override fun onWifiListReceived(wifiList: ArrayList<WiFiAccessPoint>) {
                 uiState = uiState.copy(
                     isWifiScanning = false,

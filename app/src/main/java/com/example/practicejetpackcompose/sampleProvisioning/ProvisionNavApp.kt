@@ -4,10 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.practicejetpackcompose.sampleProvisioning.ProvisionViewModel
 
 private object Routes {
     const val BLE = "ble"
     const val WIFI = "wifi"
+    const val POP = "pop"
     const val PROVISION = "provision"
 }
 
@@ -20,7 +22,14 @@ fun ProvisionNavApp(vm: ProvisionViewModel) {
         composable(Routes.BLE) {
             BleScanScreen(
                 vm = vm,
-                onNext = { nav.navigate(Routes.WIFI) }
+                onNext = { nav.navigate(Routes.POP) }
+            )
+        }
+        composable(Routes.POP) {
+            PopScreen (
+                vm = vm,
+                onNext = { nav.navigate(Routes.WIFI) },
+//                onBack = { nav.popBackStack() }
             )
         }
 

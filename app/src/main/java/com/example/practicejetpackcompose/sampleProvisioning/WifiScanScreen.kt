@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.espressif.provisioning.WiFiAccessPoint
+import com.example.practicejetpackcompose.sampleProvisioning.ProvisionViewModel
 
 @Composable
 fun WifiScanScreen(
@@ -34,12 +35,17 @@ fun WifiScanScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onBack) { Text("Back") }
             Button(onClick = { vm.scanWifiNetworks() }, enabled = !s.isWifiScanning) {
                 Text("Scan networks")
             }
         }
+        Text(
+            text = s.deviceCapabilities?.joinToString(", ") ?: "No capabilities"
+        )
 
         s.message?.let {
             Spacer(Modifier.height(8.dp))
@@ -59,9 +65,10 @@ fun WifiScanScreen(
                         .clickable {
                             vm.setSelectedSsid(ssid)
                             manualSsid = ssid
+
                         }
                 )
-                Divider()
+                HorizontalDivider()
             }
         }
 

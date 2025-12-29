@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.example.practicejetpackcompose.sampleProvisioning.ProvisionViewModel
 
 @Composable
 fun BleScanScreen(
@@ -92,7 +94,7 @@ fun BleScanScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        Divider()
+        HorizontalDivider()
         Spacer(Modifier.height(12.dp))
 
         Text("Found devices: ${s.bleDevices.size}")
@@ -100,7 +102,7 @@ fun BleScanScreen(
         LazyColumn(Modifier.fillMaxWidth()) {
             items(s.bleDevices, key = { it.address }) { item ->
                 ListItem(
-                    headlineContent = { Text(item.name) },
+                    headlineContent = { Text(item.deviceName) },
                     supportingContent = {
                         Text("addr=${item.address}\nsvcUuid=${item.primaryServiceUuid ?: "null"}")
                     },
@@ -111,7 +113,7 @@ fun BleScanScreen(
                             onNext()
                         }
                 )
-                Divider()
+                HorizontalDivider()
             }
         }
     }
